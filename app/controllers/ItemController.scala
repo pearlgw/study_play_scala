@@ -27,11 +27,11 @@ class ItemController @Inject() (
   }
 
   def getById(id: String): Action[AnyContent] = Action { request =>
-    val uuid: UUID = UUID.fromString(id)
+//    val uuid: UUID = UUID.fromString(id)
 //    val id         = UUID.fromString(id)
 
 //    val id = UUID.fromString(id)
-    itemRepo.findById(uuid) match {
+    itemRepo.findById(id) match {
       case Some(cat) => Ok(Json.toJson(cat))
       case None      => NotFound(Json.obj("message" -> "Item not found"))
     }
@@ -55,12 +55,12 @@ class ItemController @Inject() (
   }
 
   def update(id: String): Action[JsValue] = Action(parse.json) { request =>
-    val uuid = UUID.fromString(id)
+//    val uuid = UUID.fromString(id)
     request.body.validate[ItemRequest] match {
       case JsSuccess(reqData, _) =>
         val categoryUUID = UUID.fromString(reqData.category_id)
         val data         = itemRepo.update(
-          uuid,
+          id,
           categoryUUID,
           reqData.name,
           reqData.harga,
@@ -77,8 +77,8 @@ class ItemController @Inject() (
   }
 
   def delete(id: String): Action[AnyContent] = Action {
-    val uuid    = UUID.fromString(id)
-    val deleted = itemRepo.delete(uuid)
+//    val uuid    = UUID.fromString(id)
+    val deleted = itemRepo.delete(id)
     if (deleted > 0) Ok(Json.obj("message" -> "Success deleted"))
     else NotFound(Json.obj("message" -> "Item not found"))
   }

@@ -1,6 +1,6 @@
 package controllers
 
-import models.Category
+import models.{Category, CategoryWithDatetime}
 import play.api.libs.json.*
 import play.api.mvc.*
 import repositories.CategoryRepository
@@ -9,9 +9,9 @@ import java.util.UUID
 import javax.inject.*
 
 case class CategoryRequest(
-                            name: String,
-                            description: Option[String]
-                          ) // DTO case class
+    name: String,
+    description: Option[String]
+) // DTO case class
 
 object CategoryRequest {
   implicit val format: OFormat[CategoryRequest] =
@@ -23,10 +23,10 @@ object CategoryRequest {
 }
 
 @Singleton
-class CategoryController @Inject()(
-                                    cc: ControllerComponents,
-                                    categoryRepo: CategoryRepository
-                                  ) extends AbstractController(cc) {
+class CategoryController @Inject() (
+    cc: ControllerComponents,
+    categoryRepo: CategoryRepository
+) extends AbstractController(cc) {
 
   implicit val categoryWrites: OWrites[Category] =
     Json
@@ -68,7 +68,7 @@ class CategoryController @Inject()(
     //    val uuid: UUID = UUID.fromString(id)
     categoryRepo.findById(id) match {
       case Some(cat) => Ok(Json.toJson(cat))
-      case None => NotFound(Json.obj("message" -> "Category not found"))
+      case None      => NotFound(Json.obj("message" -> "Category not found"))
     }
   }
 
@@ -84,10 +84,10 @@ class CategoryController @Inject()(
   }
 
   def update(id: String): Action[JsValue] = Action(parse.json) { request =>
-    val uuid = UUID.fromString(id)
+//    val uuid = UUID.fromString(id)
     request.body.validate[CategoryRequest] match {
       case JsSuccess(reqData, _) =>
-        val data = categoryRepo.update(uuid, reqData.name, reqData.description)
+        val data = categoryRepo.update(id, reqData.name, reqData.description)
         if data > 0 then {
           Ok(Json.obj("message" -> "Success updated"))
         } else {
@@ -99,8 +99,8 @@ class CategoryController @Inject()(
   }
 
   def delete(id: String): Action[AnyContent] = Action {
-    val uuid = UUID.fromString(id)
-    val deleted = categoryRepo.delete(uuid)
+//    val uuid    = UUID.fromString(id)
+    val deleted = categoryRepo.delete(id)
     if deleted > 0 then Ok(Json.obj("message" -> "Success deleted"))
     else NotFound(Json.obj("message" -> "Category not found"))
   }
