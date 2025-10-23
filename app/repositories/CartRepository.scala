@@ -23,32 +23,37 @@ class CartRepository @Inject() (dbapi: DBApi) {
           .as((SqlParser.str("item_id") ~ SqlParser.int("jumlah")).singleOpt)
           .map { case item_id ~ jumlah => (item_id, jumlah) }
 
-      val (itemId, jumlah) = cartOpt.getOrElse(
-        throw new Exception(
-          s"Cart dengan id $id tidak ditemukan atau sudah dihapus"
-        )
-      )
+//      val (itemId, jumlah) = cartOpt.getOrElse(
+//        throw new Exception(
+//          s"Cart dengan id $id tidak ditemukan atau sudah dihapus"
+//        )
+//      )
 
-      // 2️ Tambahkan stok item kembali
-      SQL("""
-        UPDATE items
-        SET stok = stok + {jumlah}
-        WHERE id = {item_id}::uuid
-      """)
-        .on("jumlah" -> jumlah, "item_id" -> itemId)
-        .executeUpdate()
+      cartOpt match {
+        case Some((itemId, jumlah)) =>
+          // 2️ Tambahkan stok item kembali
+          SQL("""
+            UPDATE items
+            SET stok = stok + {jumlah}
+            WHERE id = {item_id}::uuid
+          """)
+            .on("jumlah" -> jumlah, "item_id" -> itemId)
+            .executeUpdate()
 
-      // 3️ Tandai cart sebagai dihapus (soft delete)
-      val deletedRows =
-        SQL("""
-          UPDATE carts
-          SET deleted_at = (NOW() AT TIME ZONE 'Asia/Jakarta')
-          WHERE id = {id}::uuid AND deleted_at IS NULL
-        """)
-          .on("id" -> id)
-          .executeUpdate()
+          // 3️ Tandai cart sebagai dihapus (soft delete)
+          val deletedRows =
+            SQL("""
+            UPDATE carts
+            SET deleted_at = (NOW() AT TIME ZONE 'Asia/Jakarta')
+            WHERE id = {id}::uuid AND deleted_at IS NULL
+          """)
+              .on("id" -> id)
+              .executeUpdate()
 
-      deletedRows
+          deletedRows
+        case None =>
+          0
+      }
     }
   }
 
@@ -108,7 +113,7 @@ class CartRepository @Inject() (dbapi: DBApi) {
     }
 
   def create(item_id: String, jumlah: Int): Cart =
-    db.withConnection { implicit conn =>
+    db.withTransaction { implicit conn =>
       val itemOpt: Option[(Int, Int)] =
         SQL("""
               SELECT harga, stok

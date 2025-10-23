@@ -4,9 +4,11 @@ import models.{Category, CategoryWithDatetime}
 import play.api.libs.json.*
 import play.api.mvc.*
 import repositories.CategoryRepository
+import utils.ResponseService as Res
 
 import java.util.UUID
 import javax.inject.*
+import scala.util.Try
 
 case class CategoryRequest(
     name: String,
@@ -32,9 +34,32 @@ class CategoryController @Inject() (
     Json
       .writes[Category] // mengubah object scala Category menjadi Json (JsValue)
 
-  def getAll: Action[AnyContent] = Action {
-    val categories = categoryRepo.all()
-    Ok(Json.toJson(categories))
+//  def getAll: Action[AnyContent] = Action {
+//    val categories = categoryRepo.all()
+//    Ok(Json.toJson(categories))
+//  }
+
+  def getAll: Action[AnyContent] = Action { implicit request =>
+    val page =
+      Try(request.getQueryString("page").map(_.toInt).getOrElse(1)).getOrElse(1)
+    val limit = Try(request.getQueryString("limit").map(_.toInt).getOrElse(12))
+      .getOrElse(12)
+    val search = request.getQueryString("search")
+
+    val (categories, total) = categoryRepo.all(page, limit, search)
+
+    Ok(
+      Json.obj(
+        "message" -> "Success get categories",
+        "data"    -> Json.toJson(categories),
+        "meta"    -> Json.obj(
+          "page"        -> page,
+          "limit"       -> limit,
+          "total"       -> total,
+          "total_pages" -> Math.ceil(total.toDouble / limit).toInt
+        )
+      )
+    )
   }
 
   def getById(id: String): Action[AnyContent] = Action { request =>
@@ -66,20 +91,35 @@ class CategoryController @Inject() (
     //      println(s)
     //    }
     //    val uuid: UUID = UUID.fromString(id)
+
     categoryRepo.findById(id) match {
-      case Some(cat) => Ok(Json.toJson(cat))
-      case None      => NotFound(Json.obj("message" -> "Category not found"))
+//      case Some(cat) => Ok(Json.toJson(cat))
+//      case Some(cat) =>
+//        Ok(
+//          Json.obj(
+//            "message" -> "Success show categories",
+//            "data"    -> Json.toJson(cat)
+//          )
+//        )
+//      case None => NotFound(Json.obj("message" -> "Category not found"))
+
+      case Some(cat) => Res.success("Sukses ambil data tertentu", cat)
+      case None      => Res.notFound("Category tidak di temukan")
     }
   }
 
   def create: Action[JsValue] = Action(parse.json) { request =>
     request.body.validate[CategoryRequest] match {
       case JsSuccess(reqData, _) =>
-        val data = categoryRepo.create(reqData.name, reqData.description)
-        Status(200)(Json.obj("message" -> "Success added", "data" -> data))
-      //        Created(Json.obj("message" -> "Success added"))
+        val data = categoryRepo.create(Category(None, reqData.name, reqData.description))
+//        Status(201)(Json.obj("message" -> "Success added", "data" -> data))
+        Res.success("Berhasil dibuat", Json.obj("category_id" -> data.id))
+
+      // Status(200)(Json.obj("message" -> "Success added", "data" -> data))
+      // Created(Json.obj("message" -> "Success added"))
       case JsError(errors) =>
-        BadRequest(Json.obj("message" -> JsError.toJson(errors)))
+//        BadRequest(Json.obj("message" -> JsError.toJson(errors)))
+        Res.badRequest("Data gagal di buat", JsError.toJson(errors).toString())
     }
   }
 
@@ -87,21 +127,27 @@ class CategoryController @Inject() (
 //    val uuid = UUID.fromString(id)
     request.body.validate[CategoryRequest] match {
       case JsSuccess(reqData, _) =>
-        val data = categoryRepo.update(id, reqData.name, reqData.description)
+        val uuid = Try(UUID.fromString(id)).toOption
+        val data = categoryRepo.update(Category(uuid, reqData.name, reqData.description))
         if data > 0 then {
-          Ok(Json.obj("message" -> "Success updated"))
+//          Ok(Json.obj("message" -> "Success updated"))
+          Res.success("Berhasil update", Json.obj("category_id" -> id))
         } else {
-          NotFound(Json.obj("message" -> s"Category id $id tidak di temukan"))
+//          NotFound(Json.obj("message" -> s"Category id $id tidak di temukan"))
+          Res.notFound(s"Category id $id tidak di temukan")
         }
       case JsError(errors) =>
-        BadRequest(Json.obj("message" -> JsError.toJson(errors)))
+//        BadRequest(Json.obj("message" -> JsError.toJson(errors)))
+        Res.badRequest("Data gagal dibuat", JsError.toJson(errors).toString())
     }
   }
 
   def delete(id: String): Action[AnyContent] = Action {
 //    val uuid    = UUID.fromString(id)
     val deleted = categoryRepo.delete(id)
-    if deleted > 0 then Ok(Json.obj("message" -> "Success deleted"))
-    else NotFound(Json.obj("message" -> "Category not found"))
+//    if deleted > 0 then Ok(Json.obj("message" -> "Success deleted"))
+//    else NotFound(Json.obj("message" -> "Category not found"))
+    if (deleted > 0) Res.success("Berhasil di hapus", Json.obj("deleted" -> id))
+    else Res.notFound("Item tidak di temukan")
   }
 }

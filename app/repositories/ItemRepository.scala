@@ -3,6 +3,7 @@ package repositories
 import anorm.*
 import models.{Item, ItemWithCategory}
 import play.api.db.DBApi
+import utils.Helpers
 
 import java.util.UUID
 import javax.inject.{Inject, Singleton}
@@ -56,19 +57,48 @@ class ItemRepository @Inject() (dbapi: DBApi) {
 //    """.as(Item.parser.single)
 //    }
 
-  def create(category_id: UUID, name: String, harga: Int, stok: Int): Item =
+//  def create(category_id: UUID, name: String, harga: Int, stok: Int): Item =
+  def create(item: Item): Item =
     db.withConnection { implicit conn =>
+//      SQL("""
+//        INSERT INTO items(category_id, name, harga, stok)
+//        VALUES({category_id}::uuid, {name}, {harga}, {stok})
+//        RETURNING id, category_id, name, harga, stok
+//      """)
+//        .on(
+//          "category_id" -> category_id,
+//          "name"        -> name,
+//          "harga"       -> harga,
+//          "stok"        -> stok
+//        )
+//        .as(Item.parser.single)
+
+      val data = Map(
+        "category_id" -> item.category_id,
+        "name"        -> item.name,
+        "harga"       -> item.harga,
+        "stok"        -> item.stok
+      )
+
+      val (insertedId, errMsg) = Helpers.insertDB("items", data, "UUID")
+
+      if (insertedId.isEmpty) {
+        throw new Exception(s"Gagal insert data: $errMsg")
+      }
+
+      // Ambil data yang baru saja diinsert
+      val uuid = insertedId match {
+        case Some(id: UUID) => id
+        case Some(id)       => UUID.fromString(id.toString)
+        case None => throw new Exception("UUID tidak ditemukan setelah insert")
+      }
+
       SQL("""
-        INSERT INTO items(category_id, name, harga, stok)
-        VALUES({category_id}::uuid, {name}, {harga}, {stok})
-        RETURNING id, category_id, name, harga, stok
-      """)
-        .on(
-          "category_id" -> category_id,
-          "name"        -> name,
-          "harga"       -> harga,
-          "stok"        -> stok
-        )
+            SELECT id, category_id, name, harga, stok
+            FROM items
+            WHERE id = {id}::uuid
+          """)
+        .on("id" -> uuid)
         .as(Item.parser.single)
     }
 
@@ -86,26 +116,46 @@ class ItemRepository @Inject() (dbapi: DBApi) {
 //      """.executeUpdate()
 //  }
 
-  def update(
-      id: String,
-      category_id: UUID,
-      name: String,
-      harga: Int,
-      stok: Int
-  ): Int = db.withConnection { implicit conn =>
-    SQL("""
-          UPDATE items
-          SET category_id = {category_id}::uuid, name = {name}, harga = {harga}, stok = {stok}
-          WHERE id = {id}::uuid AND deleted_at IS NULL
-        """)
-      .on(
-        "id"          -> id,
-        "category_id" -> category_id,
-        "name"        -> name,
-        "harga"       -> harga,
-        "stok"        -> stok
-      )
-      .executeUpdate()
+//  def update(
+//      id: String,
+//      category_id: UUID,
+//      name: String,
+//      harga: Int,
+//      stok: Int
+//  ): Int = db.withConnectio
+  def update(item: Item): Int = db.withConnection { implicit conn =>
+//    SQL("""
+//          UPDATE items
+//          SET category_id = {category_id}::uuid, name = {name}, harga = {harga}, stok = {stok}
+//          WHERE id = {id}::uuid AND deleted_at IS NULL
+//        """)
+//      .on(
+//        "id"          -> id,
+//        "category_id" -> category_id,
+//        "name"        -> name,
+//        "harga"       -> harga,
+//        "stok"        -> stok
+//      )
+//      .executeUpdate()
+
+    val data = Map(
+      "category_id" -> item.category_id,
+      "name"        -> item.name,
+      "harga"       -> item.harga,
+      "stok"        -> item.stok
+    )
+
+    val uuidStr = item.id.map(_.toString).getOrElse("")
+    // WHERE condition untuk record yang belum dihapus
+    val where = s"id = '$uuidStr'::uuid AND deleted_at IS NULL"
+
+    val (affectedRows, errMsg) = Helpers.updateDB("items", data, where)
+
+    if (affectedRows <= 0 && errMsg.nonEmpty) {
+      println(s"[ERROR update item] $errMsg")
+    }
+
+    affectedRows
   }
 
 //  def delete(id: UUID): Int = db.withConnection { implicit conn =>
@@ -118,14 +168,29 @@ class ItemRepository @Inject() (dbapi: DBApi) {
 
   def delete(id: String): Int =
     db.withConnection { implicit conn => // responsenya 0 / 1
-      SQL("""
-           UPDATE items
-           SET deleted_at = (NOW() AT TIME ZONE 'Asia/Jakarta')
-           WHERE id = {id}::uuid AND deleted_at IS NULL
-         """)
-        .on(
-          "id" -> id
-        )
-        .executeUpdate() // ini juga pakai parameter binding
+//      SQL("""
+//           UPDATE items
+//           SET deleted_at = (NOW() AT TIME ZONE 'Asia/Jakarta')
+//           WHERE id = {id}::uuid AND deleted_at IS NULL
+//         """)
+//        .on(
+//          "id" -> id
+//        )
+//        .executeUpdate() // ini juga pakai parameter binding
+
+      val data = Map(
+        "deleted_at" -> s"(NOW() AT TIME ZONE 'Asia/Jakarta')"
+      )
+
+      // WHERE condition untuk record yang belum dihapus
+      val where = s"id = '$id'::uuid AND deleted_at IS NULL"
+
+      val (affectedRows, errMsg) = Helpers.updateDB("items", data, where)
+
+      if (affectedRows <= 0 && errMsg.nonEmpty) {
+        println(s"[ERROR delete item] $errMsg")
+      }
+
+      affectedRows
     }
 }

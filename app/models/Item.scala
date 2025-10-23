@@ -69,7 +69,7 @@ object ItemWithCategory {
       get[Int]("item_harga") ~
       get[Int]("item_stok") ~
       get[LocalDateTime]("item_created_at") ~
-      get[LocalDateTime]("item_updated_at")map {
+      get[LocalDateTime]("item_updated_at") map {
         //      case itemId ~ catId ~ catName ~ catDesc ~ itemName ~ harga ~ stok ~ isDeleted =>
         case itemId ~ category ~ itemName ~ harga ~ stok ~ created_at ~ updated_at =>
           ItemWithCategory(
