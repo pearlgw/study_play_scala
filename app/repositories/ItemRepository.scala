@@ -4,6 +4,7 @@ import anorm.*
 import models.{Item, ItemWithCategory}
 import play.api.db.DBApi
 
+import java.sql.Connection
 import java.util.UUID
 import javax.inject.{Inject, Singleton}
 
@@ -106,6 +107,29 @@ class ItemRepository @Inject() (dbapi: DBApi) {
         "stok"        -> stok
       )
       .executeUpdate()
+  }
+
+  def update2(
+              id: String,
+              category_id: UUID,
+              name: String,
+              harga: Int,
+              stok: Int
+            )(implicit conn: Connection): Int = {
+    SQL(
+      """
+            UPDATE items
+            SET category_id = {category_id}::uuid, name = {name}, harga = {harga}, stok = {stok}
+            WHERE id = {id}::uuid AND deleted_at IS NULL
+          """)
+      .on(
+        "id" -> id,
+        "category_id" -> category_id,
+        "name" -> name,
+        "harga" -> harga,
+        "stok" -> stok
+      )
+      .executeUpdate()(conn)
   }
 
 //  def delete(id: UUID): Int = db.withConnection { implicit conn =>

@@ -1,13 +1,18 @@
 package repositories
 
 import anorm.*
-import models.{Cart, CartWithItemAndCategory}
+import models.{Cart, CartWithItemAndCategory, ItemWithCategory}
+import org.postgresql.util.PSQLException
 import play.api.db.DBApi
 
+import java.util.UUID
 import javax.inject.{Inject, Singleton}
 
 @Singleton
-class CartRepository @Inject() (dbapi: DBApi) {
+class CartRepository @Inject() (
+                                 dbapi: DBApi,
+                                 itemRepo: ItemRepository
+                               ) {
   private val db = dbapi.database("default")
 
   def delete(id: String): Int = {
@@ -108,54 +113,75 @@ class CartRepository @Inject() (dbapi: DBApi) {
     }
 
   def create(item_id: String, jumlah: Int): Cart =
-    db.withConnection { implicit conn =>
-      val itemOpt: Option[(Int, Int)] =
-        SQL("""
-              SELECT harga, stok
-              FROM items
-              WHERE id = {item_id}::uuid
-            """)
-          .on("item_id" -> item_id)
-          .as((SqlParser.int("harga") ~ SqlParser.int("stok")).singleOpt)
-          .map { case harga ~ stok => (harga, stok) }
-
-      val (harga, stok) = itemOpt.getOrElse(
-        throw new Exception(s"Item dengan id $item_id tidak ditemukan")
-      )
+    db.withTransaction { implicit conn =>
+//      val itemOpt: Option[(Int, Int)] =
+//        SQL("""
+//              SELECT harga, stok
+//              FROM items
+//              WHERE id = {item_id}::uuid
+//            """)
+//          .on("item_id" -> item_id)
+//          .as((SqlParser.int("harga") ~ SqlParser.int("stok")).singleOpt)
+//          .map { case harga ~ stok => (harga, stok) }
+      
+      val itemOpt: Option[ItemWithCategory] = itemRepo.findById(item_id)
+      
+//      val item : ItemWithCategory = itemOpt match {
+//        case Some(item) => (item.harga, item.stok)
+//        case None => (-1, -1)
+//      } 
 
       // 2️ Cek stok cukup
-      if (stok < jumlah)
-        throw new Exception(s"Stok item tidak mencukupi. Stok tersedia: $stok")
+//      if (stok < jumlah)
+//        throw new Exception(s"Stok item tidak mencukupi. Stok tersedia: $stok")
 
-      val totalHarga = harga * jumlah
+      val totalHarga = itemOpt.get.harga * jumlah
 
       // 3️ Insert ke carts
-      val cart =
-        SQL("""
+      try {
+        val cart =
+          SQL("""
             INSERT INTO carts(item_id, jumlah, total_harga)
             VALUES ({item_id}::uuid, {jumlah}, {total_harga})
             RETURNING id, item_id, jumlah, total_harga
           """)
-          .on(
-            "item_id"     -> item_id,
-            "jumlah"      -> jumlah,
-            "total_harga" -> totalHarga
-          )
-          .as(Cart.parser.single)
+            .on(
+              "item_id"     -> item_id,
+              "jumlah"      -> jumlah,
+              "total_harga" -> totalHarga
+            )
+            .as(Cart.parser.single)(conn)
 
-      // 4️ Kurangi stok item
-      SQL("""
-            UPDATE items
-            SET stok = stok - {jumlah}
-            WHERE id = {item_id}::uuid
-          """).on("jumlah" -> jumlah, "item_id" -> item_id).executeUpdate()
+        println(cart)
 
+        // 4️ Kurangi stok item
+        itemRepo.update2(
+          s"${item_id}1",
+          itemOpt.get.category.get.id.get,
+          itemOpt.get.name,
+          itemOpt.get.harga,
+          itemOpt.get.stok - jumlah,
+        )(conn)
+//        SQL("""
+//            UPDATE items
+//            SET stok = stok - {jumlah}
+//            WHERE id = {item_id}::uuid
+//          """)
+////                  .on("jumlah" -> jumlah, "item_id" -> s"89d234e5-dbc3-423d-8000-aa4d2e053c55")
+//          .on("jumlah" -> jumlah, "item_id" -> s"${item_id}")
+//          .executeUpdate()(conn)
+
+        cart
+      } catch
+        case dbException: Exception =>
+          println("err")
+          Cart(None, UUID.randomUUID(), 0)
       // 5️ Kembalikan hasil insert cart
-      cart
+
     }
 
   def update(id: String, item_id: String, jumlahBaru: Int): Int = {
-    db.withConnection { implicit conn =>
+    db.withTransaction { implicit conn =>
       // 1. Ambil data cart lama
       val cartOpt: Option[(String, Int)] =
         SQL("""

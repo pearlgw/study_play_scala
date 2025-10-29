@@ -3,7 +3,7 @@ package controllers
 import play.api.libs.json.*
 import play.api.mvc.*
 import repositories.CartRepository
-
+import models.Cart
 import java.util.UUID
 import javax.inject.*
 
@@ -39,7 +39,10 @@ class CartController @Inject() (
           reqData.jumlah
         )
         //        Status(200)(Json.obj("message" -> "Success added"))
-        Created(Json.obj("message" -> "Success added"))
+        data match
+          case Cart(None, _, 0) =>
+            BadRequest(Json.obj("message" -> "Failed added"))
+          case _ => Created(Json.obj("message" -> "Success added"))
       case JsError(errors) =>
         BadRequest(Json.obj("message" -> JsError.toJson(errors)))
     }

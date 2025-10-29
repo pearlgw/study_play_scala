@@ -1,6 +1,6 @@
 package controllers
 
-import models.{Category, CategoryWithDatetime}
+import models.{Category, CategoryWithDatetime, CategoryRequest}
 import play.api.libs.json.*
 import play.api.mvc.*
 import repositories.CategoryRepository
@@ -8,29 +8,17 @@ import repositories.CategoryRepository
 import java.util.UUID
 import javax.inject.*
 
-case class CategoryRequest(
-    name: String,
-    description: Option[String]
-) // DTO case class
-
-object CategoryRequest {
-  implicit val format: OFormat[CategoryRequest] =
-    Json.format[CategoryRequest] // supaya otomatis dipakai play json
-  //  Json.format[CategoryRequest] = auto-generate Reads dan Writes untuk CategoryRequest
-  //  OFormat[T] = gabungan dari :
-  //    Reads[T] → cara parsing JSON → CategoryRequest.
-  //    OWrites[T] → cara mengubah CategoryRequest → JSON.
-}
-
 @Singleton
 class CategoryController @Inject() (
     cc: ControllerComponents,
     categoryRepo: CategoryRepository
 ) extends AbstractController(cc) {
 
-  implicit val categoryWrites: OWrites[Category] =
-    Json
-      .writes[Category] // mengubah object scala Category menjadi Json (JsValue)
+//  implicit val categoryWrites: OWrites[Category] =
+//    Json
+//      .writes[Category] // mengubah object scala Category menjadi Json (JsValue)
+//  import CategoryWithDatetime.cartDetailWrites
+  import CategoryWithDatetime.format
 
   def getAll: Action[AnyContent] = Action {
     val categories = categoryRepo.all()
