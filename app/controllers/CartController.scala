@@ -41,12 +41,17 @@ class CartController @Inject() (
           reqData.item_id,
           reqData.jumlah
         )
+
+        data.id match {
+          case Some(s) => Res.success("Berhasil dibuat", Json.obj("cart_id" -> s))
+          case None => Res.badRequest("Data gagal di buat", JsNull)
+        }
         //        Status(200)(Json.obj("message" -> "Success added"))
 //        Created(Json.obj("message" -> "Success added"))
-        Res.success("Berhasil dibuat", Json.obj("cart_id" -> data.id))
+//        Res.success("Berhasil dibuat", Json.obj("cart_id" -> data.id))
       case JsError(errors) =>
 //        BadRequest(Json.obj("message" -> JsError.toJson(errors)))
-        Res.badRequest("Data gagal di buat", JsError.toJson(errors).toString())
+        Res.badRequest("Data gagal di buat", JsError.toJson(errors))
     }
   }
 
@@ -67,7 +72,7 @@ class CartController @Inject() (
         }
       case JsError(errors) =>
 //        BadRequest(Json.obj("message" -> JsError.toJson(errors)))
-        Res.badRequest("Data gagal dibuat", JsError.toJson(errors).toString())
+        Res.badRequest("Data gagal dibuat", JsError.toJson(errors))
     }
   }
 

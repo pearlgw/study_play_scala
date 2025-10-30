@@ -54,14 +54,6 @@ object Category {
 }
 
 object CategoryWithDatetime {
-  private val formatter = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss")
-
-  implicit val zonedDateTimeWrites: Writes[LocalDateTime] =
-    Writes[LocalDateTime](dt => JsString(dt.format(formatter)))
-
-  implicit val format: OFormat[CategoryWithDatetime] =
-    Json.format[CategoryWithDatetime]
-
   val parser: RowParser[CategoryWithDatetime] =
     Macro.parser[CategoryWithDatetime](
       "id",
@@ -70,4 +62,25 @@ object CategoryWithDatetime {
       "created_at",
       "updated_at"
     )
+
+  implicit val zonedDateTimeWrites: Writes[LocalDateTime] =
+    Writes[LocalDateTime](dt => JsString(dt.format(formatter)))
+
+  implicit val format: OFormat[CategoryWithDatetime] =
+    Json.format[CategoryWithDatetime]
+  private val formatter = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss")
+}
+
+case class CategoryRequest(
+    name: String,
+    description: Option[String]
+) // DTO case class
+
+object CategoryRequest {
+  implicit val format: OFormat[CategoryRequest] =
+    Json.format[CategoryRequest] // supaya otomatis dipakai play json
+  //  Json.format[CategoryRequest] = auto-generate Reads dan Writes untuk CategoryRequest
+  //  OFormat[T] = gabungan dari :
+  //    Reads[T] → cara parsing JSON → CategoryRequest.
+  //    OWrites[T] → cara mengubah CategoryRequest → JSON.
 }

@@ -1,10 +1,12 @@
 package repositories
 
 import anorm.*
-import models.{Item, ItemWithCategory}
+import models.{Cart, Item, ItemWithCategory}
+import org.postgresql.util.PSQLException
 import play.api.db.DBApi
 import utils.Helpers
 
+import java.sql.Connection
 import java.util.UUID
 import javax.inject.{Inject, Singleton}
 
@@ -15,7 +17,7 @@ class ItemRepository @Inject() (dbapi: DBApi) {
   def all(): List[ItemWithCategory] = db.withConnection { implicit conn =>
     SQL"""
        SELECT
-         i.id as item_id, i.name as item_name, i.harga as item_harga, i.stok as item_stok, i.created_at as item_created_at, i.updated_at as item_updated_at,
+         i.id as item_id, i.name as item_name, i.harga as item_harga, i.stok as item_stok, i.picture as item_picture, i.created_at as item_created_at, i.updated_at as item_updated_at,
          c.id as category_id , c.name as category_name , c.description as category_description
        FROM items i
        JOIN categories c ON i.category_id = c.id
@@ -40,7 +42,7 @@ class ItemRepository @Inject() (dbapi: DBApi) {
     implicit conn =>
       SQL("""
             SELECT
-           i.id as item_id, i.name as item_name, i.harga as item_harga, i.stok as item_stok, i.created_at as item_created_at, i.updated_at as item_updated_at,
+           i.id as item_id, i.name as item_name, i.harga as item_harga, i.stok as item_stok, i.picture as item_picture, i.created_at as item_created_at, i.updated_at as item_updated_at,
            c.id as category_id , c.name as category_name , c.description as category_description
          FROM items i
          JOIN categories c ON i.category_id = c.id
@@ -77,7 +79,8 @@ class ItemRepository @Inject() (dbapi: DBApi) {
         "category_id" -> item.category_id,
         "name"        -> item.name,
         "harga"       -> item.harga,
-        "stok"        -> item.stok
+        "stok"        -> item.stok,
+        "picture"     -> item.picture.getOrElse(null)
       )
 
       val (insertedId, errMsg) = Helpers.insertDB("items", data, "UUID")
@@ -94,7 +97,7 @@ class ItemRepository @Inject() (dbapi: DBApi) {
       }
 
       SQL("""
-            SELECT id, category_id, name, harga, stok
+            SELECT id, category_id, name, harga, stok, picture
             FROM items
             WHERE id = {id}::uuid
           """)
@@ -142,7 +145,8 @@ class ItemRepository @Inject() (dbapi: DBApi) {
       "category_id" -> item.category_id,
       "name"        -> item.name,
       "harga"       -> item.harga,
-      "stok"        -> item.stok
+      "stok"        -> item.stok,
+      "picture"     -> item.picture.getOrElse(null)
     )
 
     val uuidStr = item.id.map(_.toString).getOrElse("")
@@ -158,7 +162,58 @@ class ItemRepository @Inject() (dbapi: DBApi) {
     affectedRows
   }
 
-//  def delete(id: UUID): Int = db.withConnection { implicit conn =>
+  def updateRef(item: Item)(implicit conn: Connection): Int = {
+    val data = Map(
+      "category_id" -> item.category_id,
+      "name"        -> item.name,
+      "harga"       -> item.harga,
+      "stok"        -> item.stok,
+      "picture"     -> item.picture.getOrElse(null)
+    )
+
+    val uuidStr = item.id.map(_.toString).getOrElse("")
+    // WHERE condition untuk record yang belum dihapus
+    val where = s"id = '$uuidStr'::uuid AND deleted_at IS NULL"
+
+    try {
+      val (affectedRows, errMsg) = Helpers.updateDB("items", data, where)
+      if (affectedRows <= 0 && errMsg.nonEmpty) {
+        println(s"[ERROR update item] $errMsg")
+      }
+
+      affectedRows
+    }
+    catch {
+      case PSQLException: PSQLException => {
+        println("PSQL")
+        -1
+      }
+      case exception: Exception => {
+        println("Exception")
+        -1
+      }
+    }
+
+  }
+//  def updateRef(
+//      item:Item
+//  )(implicit conn: Connection): Int = {
+//    SQL("""
+//            UPDATE items
+//            SET category_id = {category_id}::uuid, name = {name}, harga = {harga}, stok = {stok}
+//            WHERE id = {id}::uuid AND deleted_at IS NULL
+//          """)
+//      .on(
+//        "id"          -> id,
+//        "category_id" -> category_id,
+//        "name"        -> name,
+//        "harga"       -> harga,
+//        "stok"        -> stok
+//      )
+//      .executeUpdate()(conn)
+//  }
+
+  //  def delete(id: UUID): Int = db.withConnection { implicit conn =>
 //    SQL"""
 //        UPDATE items
 //        SET is_deleted = true

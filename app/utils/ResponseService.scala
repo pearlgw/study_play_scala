@@ -1,16 +1,12 @@
 package utils
 
-import play.api.libs.json.JsValue
-import play.api.libs.json.Json
-import play.api.libs.json.Writes
+import play.api.libs.json.{JsValue, Json, Writes}
 import play.api.mvc.Result
-import play.api.mvc.Results.BadRequest
-import play.api.mvc.Results.Created
-import play.api.mvc.Results.NotFound
-import play.api.mvc.Results.Ok
-import play.api.mvc.Results.Forbidden
+import play.api.mvc.Results.{BadRequest, Created, Forbidden, NotFound, Ok}
 
 import scala.collection.mutable.ListBuffer
+
+case class ListResult[A](items: List[A], page: Int, limit: Int, total: Long, total_pages: Int)
 
 object ResponseService {
   def ok(message: String): Result =
@@ -39,6 +35,23 @@ object ResponseService {
     )
   }
 
+  def successWithPage[T](data: ListResult[T], page: Int, msgTitle: String)(
+      implicit writes: Writes[T]
+  ): Result = {
+    Ok(
+      Json.obj(
+        "message" -> s"Menampilkan ${data.items.length} dari ${data.total} data $msgTitle.",
+        "data"  -> data.items,
+        "meta" -> Json.obj(
+          "page" -> page,
+          "limit" -> data.limit,
+          "total" -> data.total,
+          "total_pages" -> data.total_pages
+        )
+      )
+    )
+  }
+
   def created(message: String, data: JsValue): Result = {
     Created(
       Json.obj(
@@ -48,7 +61,7 @@ object ResponseService {
     )
   }
 
-  def badRequest(message: String, errMessage: String): Result = {
+  def badRequest(message: String, errMessage: JsValue): Result = {
     BadRequest(
       Json.obj(
         "message" -> message,

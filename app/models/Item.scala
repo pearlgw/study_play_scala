@@ -2,7 +2,7 @@ package models
 
 import anorm.*
 import anorm.SqlParser.get
-import play.api.libs.json._
+import play.api.libs.json.*
 
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
@@ -13,7 +13,8 @@ case class Item(
     category_id: UUID,
     name: String,
     harga: Int,
-    stok: Int
+    stok: Int,
+    picture: Option[String]
 //    id_deleted: Boolean
 )
 
@@ -23,6 +24,7 @@ case class ItemWithCategory(
     name: String,
     harga: Int,
     stok: Int,
+    picture: Option[String],
     created_at: LocalDateTime,
     updated_at: LocalDateTime
 //    is_deleted: Boolean
@@ -46,19 +48,10 @@ object Item {
   implicit val format: OFormat[Item] = Json.format[Item]
 
   val parser: RowParser[Item] =
-    Macro.parser[Item]("id", "category_id", "name", "harga", "stok")
+    Macro.parser[Item]("id", "category_id", "name", "harga", "stok", "picture")
 }
 
 object ItemWithCategory {
-  private val formatter = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss")
-
-  implicit val zonedDateTimeWrites: Writes[LocalDateTime] =
-    Writes[LocalDateTime](dt => JsString(dt.format(formatter)))
-
-  implicit val formatCategory: OFormat[Category] = Json.format[Category]
-  implicit val format: OFormat[ItemWithCategory] = Json.format[ItemWithCategory]
-//  import Category.format
-
   val parser: RowParser[ItemWithCategory] = {
     get[UUID]("item_id") ~
       //      get[UUID]("category_id") ~
@@ -68,10 +61,11 @@ object ItemWithCategory {
       get[String]("item_name") ~
       get[Int]("item_harga") ~
       get[Int]("item_stok") ~
+      get[Option[String]]("item_picture") ~
       get[LocalDateTime]("item_created_at") ~
       get[LocalDateTime]("item_updated_at") map {
         //      case itemId ~ catId ~ catName ~ catDesc ~ itemName ~ harga ~ stok ~ isDeleted =>
-        case itemId ~ category ~ itemName ~ harga ~ stok ~ created_at ~ updated_at =>
+        case itemId ~ category ~ itemName ~ harga ~ stok ~ picture ~ created_at ~ updated_at =>
           ItemWithCategory(
             Some(itemId),
             category,
@@ -79,9 +73,27 @@ object ItemWithCategory {
             itemName,
             harga,
             stok,
+            picture,
             created_at,
             updated_at
           )
       }
   }
+
+//  implicit val writes: OWrites[ItemWithCategory] =
+//    Json.writes[ItemWithCategory].transform { js =>
+//      js.as[JsObject] + ("picture" -> (js \ "picture").getOrElse(JsNull))
+//    }
+//  implicit val reads: Reads[ItemWithCategory] = Json.reads[ItemWithCategory]
+
+  implicit val zonedDateTimeWrites: Writes[LocalDateTime] =
+    Writes[LocalDateTime](dt => JsString(dt.format(formatter)))
+
+  implicit val formatCategory: OFormat[Category] = Json.format[Category]
+  implicit val format: OFormat[ItemWithCategory] = Json.format[ItemWithCategory]
+  private val formatter = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss")
+
+  implicit val config: JsonConfiguration =
+    JsonConfiguration(optionHandlers = OptionHandlers.WritesNull)
+//    mengatasi jika fieldnya null dan ada yang isi
 }
